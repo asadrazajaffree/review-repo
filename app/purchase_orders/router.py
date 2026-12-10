@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -35,6 +37,8 @@ def create_purchase_order(
 def list_purchase_orders(
     status: PurchaseOrderStatus | None = None,
     supplier_id: int | None = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
     limit: Limit = 20,
     offset: Offset = 0,
     session: Session = Depends(get_db),
@@ -42,6 +46,8 @@ def list_purchase_orders(
     items, total = PurchaseOrderService(session).list(
         status=status,
         supplier_id=supplier_id,
+        from_date=from_date,
+        to_date=to_date,
         limit=limit,
         offset=offset,
     )
