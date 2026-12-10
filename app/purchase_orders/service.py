@@ -1,3 +1,5 @@
+from datetime import date
+
 from sqlalchemy.orm import Session
 
 from app.approvals.service import ApprovalService
@@ -61,10 +63,24 @@ class PurchaseOrderService:
         *,
         status: PurchaseOrderStatus | None,
         supplier_id: int | None,
+        from_date: date | None,
+        to_date: date | None,
         limit: int,
         offset: int,
     ) -> tuple[list[PurchaseOrder], int]:
-        return self.orders.list(status=status, supplier_id=supplier_id, limit=limit, offset=offset)
+        if from_date is not None and to_date is not None and from_date > to_date:
+            raise UnprocessableError(
+                "INVALID_DATE_RANGE",
+                "from_date must be on or before to_date.",
+            )
+        return self.orders.list(
+            status=status,
+            supplier_id=supplier_id,
+            from_date=from_date,
+            to_date=to_date,
+            limit=limit,
+            offset=offset,
+        )
 
     def update(self, purchase_order_id: int, data: PurchaseOrderUpdate, actor: Employee) -> PurchaseOrder:
         purchase_order = self._editable(purchase_order_id, actor)

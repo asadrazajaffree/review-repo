@@ -1,3 +1,5 @@
+from datetime import date
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -17,6 +19,8 @@ class PurchaseOrderRepository:
         *,
         status: PurchaseOrderStatus | None,
         supplier_id: int | None,
+        from_date: date | None,
+        to_date: date | None,
         limit: int,
         offset: int,
     ) -> tuple[list[PurchaseOrder], int]:
@@ -25,6 +29,10 @@ class PurchaseOrderRepository:
             statement = statement.where(PurchaseOrder.status == status)
         if supplier_id is not None:
             statement = statement.where(PurchaseOrder.supplier_id == supplier_id)
+        if from_date is not None:
+            statement = statement.where(PurchaseOrder.order_date >= from_date)
+        if to_date is not None:
+            statement = statement.where(PurchaseOrder.order_date <= to_date)
         statement = statement.order_by(PurchaseOrder.id.desc())
         return paginate(self.session, statement, limit=limit, offset=offset)
 
