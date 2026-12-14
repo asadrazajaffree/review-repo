@@ -4,12 +4,15 @@ from app.core.exceptions import ConflictError, NotFoundError, reject_cleared_fie
 from app.employees.models import Employee, EmployeeRole
 from app.employees.repository import EmployeeRepository
 from app.employees.schemas import EmployeeCreate, EmployeeUpdate
+from app.notifications.models import Notification, NotificationKind, NotificationStatus
+from app.notifications.repository import NotificationRepository
 
 
 class EmployeeService:
     def __init__(self, session: Session) -> None:
         self.session = session
         self.employees = EmployeeRepository(session)
+        self.notifications = NotificationRepository(session)
 
     def create(self, data: EmployeeCreate) -> Employee:
         self._ensure_code_available(data.employee_code)
@@ -21,7 +24,16 @@ class EmployeeService:
             role=data.role,
             is_active=True,
         )
-        return self.employees.add(employee)
+        employee = self.employees.add(employee)
+        self.notifications.add(
+            Notification(
+                employee_id=employee.id,
+                kind=NotificationKind.WELCOME_EMAIL,
+                recipient_email=employee.email,
+                status=NotificationStatus.QUEUED,
+            )
+        )
+        return employee
 
     def get(self, employee_id: int) -> Employee:
         employee = self.employees.get(employee_id)

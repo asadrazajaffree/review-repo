@@ -54,10 +54,19 @@ def create_session_factory(
 def import_models() -> None:
     from app.approvals.models import ApprovalRule, ApprovalStep
     from app.employees.models import Employee
+    from app.notifications.models import Notification
     from app.purchase_orders.models import PurchaseOrder, PurchaseOrderLine
     from app.suppliers.models import Supplier
 
-    for model in (Employee, Supplier, PurchaseOrder, PurchaseOrderLine, ApprovalRule, ApprovalStep):
+    for model in (
+        Employee,
+        Supplier,
+        PurchaseOrder,
+        PurchaseOrderLine,
+        ApprovalRule,
+        ApprovalStep,
+        Notification,
+    ):
         if model.__tablename__ not in Base.metadata.tables:
             raise RuntimeError(f"Model {model.__name__} was not registered.")
 
