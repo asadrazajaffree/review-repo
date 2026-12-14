@@ -234,3 +234,97 @@ def test_partial_approval_cancel_keeps_decided_step(db) -> None:
     assert stored[0].status == ApprovalStepStatus.APPROVED
     assert stored[1].status == ApprovalStepStatus.SKIPPED
     assert second.id == stored[1].id
+
+
+def test_list_filters_order_date_inclusively(db) -> None:
+    supplier = make_supplier(db)
+    other_supplier = make_supplier(db, code="SUP-0002", name="Other Supply")
+    buyer = make_employee(db, code="BUY-0008", role=EmployeeRole.BUYER)
+    service = PurchaseOrderService(db)
+    early = make_order(db, supplier, buyer, order_date=date(2026, 12, 1))
+    middle = make_order(db, supplier, buyer, order_date=date(2026, 12, 8))
+    late = make_order(db, supplier, buyer, order_date=date(2026, 12, 15))
+    other = make_order(db, other_supplier, buyer, order_date=date(2026, 12, 8))
+    service.submit(late.id, buyer)
+    db.commit()
+
+    from_only, from_total = service.list(
+        status=None,
+        supplier_id=None,
+        from_date=date(2026, 12, 8),
+        to_date=None,
+        limit=20,
+        offset=0,
+    )
+    assert from_total == 3
+    assert {order.id for order in from_only} == {middle.id, late.id, other.id}
+
+    to_only, to_total = service.list(
+        status=None,
+        supplier_id=None,
+        from_date=None,
+        to_date=date(2026, 12, 8),
+        limit=20,
+        offset=0,
+    )
+    assert to_total == 3
+    assert {order.id for order in to_only} == {early.id, middle.id, other.id}
+
+    bounded, bounded_total = service.list(
+        status=None,
+        supplier_id=None,
+        from_date=date(2026, 12, 1),
+        to_date=date(2026, 12, 8),
+        limit=20,
+        offset=0,
+    )
+    assert bounded_total == 3
+    assert {order.id for order in bounded} == {early.id, middle.id, other.id}
+    assert late.id not in {order.id for order in bounded}
+
+    same_day, same_day_total = service.list(
+        status=None,
+        supplier_id=None,
+        from_date=date(2026, 12, 8),
+        to_date=date(2026, 12, 8),
+        limit=20,
+        offset=0,
+    )
+    assert same_day_total == 2
+    assert {order.id for order in same_day} == {middle.id, other.id}
+
+    drafts, draft_total = service.list(
+        status=PurchaseOrderStatus.DRAFT,
+        supplier_id=supplier.id,
+        from_date=date(2026, 12, 1),
+        to_date=date(2026, 12, 15),
+        limit=1,
+        offset=0,
+    )
+    assert draft_total == 2
+    assert len(drafts) == 1
+    assert drafts[0].supplier_id == supplier.id
+    assert drafts[0].status == PurchaseOrderStatus.DRAFT
+
+    unfiltered, unfiltered_total = service.list(
+        status=None,
+        supplier_id=None,
+        from_date=None,
+        to_date=None,
+        limit=20,
+        offset=0,
+    )
+    assert unfiltered_total == 4
+    assert {order.id for order in unfiltered} == {early.id, middle.id, late.id, other.id}
+
+    with pytest.raises(UnprocessableError) as caught:
+        service.list(
+            status=None,
+            supplier_id=None,
+            from_date=date(2026, 12, 15),
+            to_date=date(2026, 12, 1),
+            limit=20,
+            offset=0,
+        )
+    assert caught.value.code == "INVALID_DATE_RANGE"
+    assert caught.value.status_code == 422
