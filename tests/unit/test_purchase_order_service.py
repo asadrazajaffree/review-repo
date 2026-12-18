@@ -218,6 +218,33 @@ def test_submit_boundaries_cancel_and_revise(db) -> None:
     assert revise_error.value.code == "INVALID_PURCHASE_ORDER_TRANSITION"
 
 
+def test_another_buyer_can_cancel_purchase_order(db) -> None:
+    supplier = make_supplier(db)
+    owner = make_employee(db, code="BUY-0010", role=EmployeeRole.BUYER)
+    other = make_employee(db, code="BUY-0011", role=EmployeeRole.BUYER)
+    approver = make_employee(db, code="APR-0010", role=EmployeeRole.APPROVER)
+    service = PurchaseOrderService(db)
+
+    draft = make_order(db, supplier, owner)
+    with pytest.raises(ForbiddenError) as forbidden:
+        service.cancel(draft.id, approver)
+    assert forbidden.value.code == "BUYER_ROLE_REQUIRED"
+
+    cancelled = service.cancel(draft.id, other)
+    assert cancelled.buyer_id == owner.id
+    assert cancelled.status == PurchaseOrderStatus.CANCELLED
+    assert cancelled.cancelled_at is not None
+    with pytest.raises(ConflictError) as already_cancelled:
+        service.cancel(cancelled.id, other)
+    assert already_cancelled.value.code == "INVALID_PURCHASE_ORDER_TRANSITION"
+
+    pending = service.submit(make_order(db, supplier, owner, price="100.00").id, owner)
+    cancelled_pending = service.cancel(pending.id, other)
+    assert cancelled_pending.buyer_id == owner.id
+    assert cancelled_pending.status == PurchaseOrderStatus.CANCELLED
+    assert [step.status for step in _steps(db, cancelled_pending.id)] == [ApprovalStepStatus.SKIPPED]
+
+
 def test_partial_approval_cancel_keeps_decided_step(db) -> None:
     supplier = make_supplier(db)
     buyer = make_employee(db, code="BUY-0007", role=EmployeeRole.BUYER)

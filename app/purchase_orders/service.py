@@ -153,7 +153,8 @@ class PurchaseOrderService:
         return self._reload(purchase_order)
 
     def cancel(self, purchase_order_id: int, actor: Employee) -> PurchaseOrder:
-        purchase_order = self._owned(purchase_order_id, actor)
+        purchase_order = self._get(purchase_order_id)
+        self._require_buyer_or_admin(actor)
         if purchase_order.status not in (
             PurchaseOrderStatus.DRAFT,
             PurchaseOrderStatus.PENDING_APPROVAL,
